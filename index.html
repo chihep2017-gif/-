@@ -1,0 +1,174 @@
+
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>تحدي العقول</title>
+<style>
+*{box-sizing:border-box}
+body{
+ margin:0;background:#101522;color:white;
+ font-family:Arial,sans-serif;text-align:center;
+ padding:20px;
+}
+.container{max-width:480px;margin:auto}
+h1{color:#f5c451;font-size:32px}
+.subtitle{color:#aab2c5}
+.card{
+ background:#1b2435;padding:22px;
+ border-radius:18px;margin:18px 0;
+ border:1px solid #303c53;
+}
+.players{display:flex;gap:12px}
+.player{flex:1;background:#27334a;padding:18px;border-radius:15px}
+.avatar{font-size:42px}
+.score{font-size:30px;color:#f5c451;font-weight:bold}
+button,input{
+ width:100%;padding:14px;margin:7px 0;
+ border:0;border-radius:10px;font-size:16px;
+}
+button{background:#f5c451;color:#171717;font-weight:bold;cursor:pointer}
+input{background:#101522;color:white;border:1px solid #44516b}
+.question{font-size:21px;line-height:1.6}
+.option{background:#34435d;color:white}
+.hidden{display:none}
+.small{color:#aab2c5;font-size:13px}
+</style>
+</head>
+<body>
+<div class="container">
+
+<h1>🧠 تحدي العقول</h1>
+<p class="subtitle">اختبر معلوماتك وتحدى منافسك!</p>
+
+<div class="card">
+ <div class="players">
+  <div class="player">
+   <div class="avatar">👦🏻</div>
+   <b>توفيق</b>
+   <div class="score" id="score1">0</div>
+  </div>
+  <div class="player">
+   <div class="avatar">👧🏻</div>
+   <b>آية</b>
+   <div class="score" id="score2">0</div>
+  </div>
+ </div>
+</div>
+
+<div class="card" id="home">
+ <h2>🎮 إنشاء مباراة</h2>
+ <button onclick="createRoom()">إنشاء غرفة جديدة</button>
+ <p id="room"></p>
+ <hr>
+ <h3>الانضمام إلى غرفة</h3>
+ <input id="roomInput" placeholder="أدخل رمز الغرفة">
+ <button onclick="joinRoom()">دخول الغرفة</button>
+ <p class="small">هذه نسخة تجريبية محلية.</p>
+</div>
+
+<div class="card hidden" id="game">
+ <p id="turn"></p>
+ <p class="small" id="progress"></p>
+ <div class="question" id="question"></div>
+ <div id="options"></div>
+ <p id="feedback"></p>
+ <button onclick="nextQuestion()" id="next" class="hidden">السؤال التالي</button>
+</div>
+
+<div class="card hidden" id="result">
+ <h2>🏆 انتهت اللعبة!</h2>
+ <h3 id="winner"></h3>
+ <button onclick="restart()">العب من جديد</button>
+</div>
+
+</div>
+
+<script>
+const questions=[
+ {q:"ما عاصمة اليابان؟",a:["طوكيو","بكين","سيول","بانكوك"],c:0},
+ {q:"من فاز بكأس العالم 2022؟",a:["فرنسا","الأرجنتين","البرازيل","ألمانيا"],c:1},
+ {q:"ما أكبر محيط في العالم؟",a:["الأطلسي","الهندي","الهادئ","المتجمد"],c:2},
+ {q:"كم عدد قارات العالم؟",a:["5","6","7","8"],c:2},
+ {q:"من هو مؤلف رواية البؤساء؟",a:["فيكتور هوغو","شكسبير","نجيب محفوظ","تولستوي"],c:0},
+ {q:"في أي دولة تقع الأهرامات؟",a:["العراق","مصر","المغرب","السودان"],c:1},
+ {q:"كم لاعباً في فريق كرة القدم داخل الملعب؟",a:["9","10","11","12"],c:2},
+ {q:"ما الكوكب المعروف بالكوكب الأحمر؟",a:["الزهرة","المريخ","زحل","عطارد"],c:1},
+ {q:"ما عاصمة الجزائر؟",a:["وهران","قسنطينة","الجزائر","عنابة"],c:2},
+ {q:"ما الحيوان المعروف بسفينة الصحراء؟",a:["الحصان","الجمل","الفيل","الغزال"],c:1}
+];
+
+let index=0,turn=0,scores=[0,0],locked=false;
+
+function createRoom(){
+ let code=Math.random().toString(36).substring(2,7).toUpperCase();
+ document.getElementById("room").innerHTML="رمز غرفتك: <b>"+code+"</b>";
+ startGame();
+}
+function joinRoom(){
+ let code=document.getElementById("roomInput").value.trim();
+ if(!code){alert("أدخل رمز الغرفة");return;}
+ startGame();
+}
+function startGame(){
+ index=0;turn=0;scores=[0,0];
+ document.getElementById("home").classList.add("hidden");
+ document.getElementById("result").classList.add("hidden");
+ document.getElementById("game").classList.remove("hidden");
+ updateScores();showQuestion();
+}
+function showQuestion(){
+ locked=false;
+ document.getElementById("feedback").textContent="";
+ document.getElementById("next").classList.add("hidden");
+ document.getElementById("turn").textContent="دور "+(turn===0?"توفيق":"آية");
+ document.getElementById("progress").textContent="السؤال "+(index+1)+" من "+questions.length;
+ document.getElementById("question").textContent=questions[index].q;
+ let box=document.getElementById("options");
+ box.innerHTML="";
+ questions[index].a.forEach((answer,i)=>{
+  let b=document.createElement("button");
+  b.className="option";
+  b.textContent=answer;
+  b.onclick=()=>answerQuestion(i);
+  box.appendChild(b);
+ });
+}
+function answerQuestion(choice){
+ if(locked)return;
+ locked=true;
+ let correct=questions[index].c;
+ if(choice===correct){
+  scores[turn]+=10;
+  document.getElementById("feedback").textContent="إجابة صحيحة! +10 نقاط 🎉";
+ }else{
+  document.getElementById("feedback").textContent="إجابة خاطئة! الإجابة الصحيحة: "+questions[index].a[correct];
+ }
+ updateScores();
+ document.getElementById("next").classList.remove("hidden");
+}
+function updateScores(){
+ document.getElementById("score1").textContent=scores[0];
+ document.getElementById("score2").textContent=scores[1];
+}
+function nextQuestion(){
+ index++;
+ turn=1-turn;
+ if(index>=questions.length){
+  document.getElementById("game").classList.add("hidden");
+  document.getElementById("result").classList.remove("hidden");
+  let winner=scores[0]===scores[1]?"تعادل! 🤝":
+   scores[0]>scores[1]?"توفيق هو الفائز! 🏆":"آية هي الفائزة! 🏆";
+  document.getElementById("winner").textContent=winner;
+  return;
+ }
+ showQuestion();
+}
+function restart(){
+ document.getElementById("result").classList.add("hidden");
+ document.getElementById("home").classList.remove("hidden");
+}
+</script>
+</body>
+</html>
